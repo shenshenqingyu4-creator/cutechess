@@ -1,0 +1,93 @@
+name: Android ARM64 APK
+
+on:
+  push:
+    branches: [android-port]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cutechess-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform and NDK
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;26.1.10909125"
+          echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/26.1.10909125" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/26.1.10909125" >> "$GITHUB_ENV"
+
+      - name: Install Qt 6.8.3 Android ARM64
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: linux
+          target: android
+          arch: android_arm64_v8a
+          install-deps: true
+
+      - name: Configure Android build
+        shell: bash
+        run: |
+          set -euxo pipefail
+          QT_ANDROID="$QT_ROOT/6.8.3/android_arm64_v8a"
+          QT_HOST="$QT_ROOT/6.8.3/gcc_64"
+          test -x "$QT_ANDROID/bin/qt-cmake"
+          cmake -S . -B build-android \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DCMAKE_PREFIX_PATH="$QT_ANDROID" \
+            -DQT_HOST_PATH="$QT_HOST" \
+            -DQT_ANDROID_ABIS=arm64-v8a \
+            -DWITH_TESTS=OFF \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Android target
+        run: cmake --build build-android --target gui --parallel 2
+
+      - name: Package APK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          SETTINGS="$(find build-android -name '*deployment-settings.json' -o -name 'android-*-deployment-settings.json' | head -n 1)"
+          if [ -z "$SETTINGS" ]; then
+            echo "Qt Android deployment settings were not generated."
+            find build-android -maxdepth 5 -type f | sort | tail -200
+            exit 1
+          fi
+          ANDROIDDEPLOYQT="$(find "$QT_ROOT/6.8.3" -type f -name androiddeployqt | head -n 1)"
+          test -x "$ANDROIDDEPLOYQT"
+          "$ANDROIDDEPLOYQT" --input "$SETTINGS" --output build-android/android-build \
+            --android-platform android-35 --jdk "$JAVA_HOME" --gradle
+          APK="$(find build-android -type f -name '*.apk' | head -n 1)"
+          test -n "$APK"
+          mkdir -p dist
+          cp "$APK" dist/CuteChess-Android-arm64.apk
+          sha256sum dist/CuteChess-Android-arm64.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CuteChess-Android-arm64
+          path: dist/CuteChess-Android-arm64.apk
+          if-no-files-found: error
+          retention-days: 14
