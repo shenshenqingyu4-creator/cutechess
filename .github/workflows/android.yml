@@ -76,6 +76,14 @@ jobs:
       - name: Build Android target
         run: cmake --build build-android --target gui --parallel 2
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches
+          key: gradle-\${{ runner.os }}-android-\${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-\${{ runner.os }}-android-
+
       - name: Package APK
         shell: bash
         run: |
@@ -94,46 +102,61 @@ jobs:
           fi
           mkdir -p build-android/android-build/libs/arm64-v8a
           cp "$APP_BINARY" build-android/android-build/libs/arm64-v8a/libcutechess_arm64-v8a.so
+
+          # Inject repositories before Gradle evaluates the generated Android
+          # project. Mirrors reduce Maven Central 429s; official repositories
+          # remain as fallbacks for artifacts absent from mirrors.
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/android-repositories.gradle" <<'GRADLE'
+          gradle.beforeProject { project ->
+              def configureMirrors = { handler ->
+                  handler.maven { name = 'HuaweiMaven'; url = uri('https://repo.huaweicloud.com/repository/maven/') }
+                  handler.maven { name = 'AliyunCentral'; url = uri('https://maven.aliyun.com/repository/central') }
+                  handler.maven { name = 'AliyunPublic'; url = uri('https://maven.aliyun.com/repository/public') }
+                  handler.maven { name = 'AliyunGoogle'; url = uri('https://maven.aliyun.com/repository/google') }
+                  handler.maven { name = 'AliyunGradlePlugin'; url = uri('https://maven.aliyun.com/repository/gradle-plugin') }
+                  handler.google()
+                  handler.mavenCentral()
+              }
+              project.buildscript.repositories.clear()
+              configureMirrors(project.buildscript.repositories)
+              project.repositories.clear()
+              configureMirrors(project.repositories)
+          }
+          GRADLE
+
           ANDROIDDEPLOYQT="$QT_HOST_PATH/bin/androiddeployqt"
           test -x "$ANDROIDDEPLOYQT"
-          "$ANDROIDDEPLOYQT" --input "$SETTINGS" --output build-android/android-build \
-            --android-platform android-34 --jdk "$JAVA_HOME" --gradle
-
-          # Qt 6.7.3 generates a Gradle project whose repositories are limited
-          # to Google Maven and Maven Central. Add reliable mirrors before Gradle
-          # resolves the Android Gradle Plugin's transitive classpath.
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          root = Path("build-android/android-build")
-          gradle_files = [p for p in root.rglob("*") if p.is_file() and p.name in ("build.gradle", "settings.gradle")]
-          mirror_block = """
-                  maven { url 'https://maven.aliyun.com/repository/google' }
-                  maven { url 'https://maven.aliyun.com/repository/public' }
-                  maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
-          """
-          changed = 0
-          for path in gradle_files:
-              source = path.read_text(encoding="utf-8")
-              updated, count = re.subn(r"(repositories\s*\{)", lambda m: m.group(1) + mirror_block, source)
-              if count:
-                  path.write_text(updated, encoding="utf-8")
-                  changed += count
-                  print(f"Added mirror repositories to {path}: {count} block(s)")
-          if changed == 0:
-              raise SystemExit("No Gradle repositories blocks found; refusing to continue")
-          PY
-
-          echo "Gradle repository configuration after mirror injection:"
-          grep -R -n -A5 "repositories {" build-android/android-build --include='*.gradle' || true
+          export GRADLE_OPTS="-Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000"
+          # Retry packaging only; native compilation is not repeated.
+          package_ok=0
+          for attempt in 1 2 3; do
+            echo "Android package attempt $attempt/3"
+            if "$ANDROIDDEPLOYQT" --input "$SETTINGS" --output build-android/android-build \
+                --android-platform android-34 --jdk "$JAVA_HOME" --gradle; then
+              package_ok=1
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 20))
+            fi
+          done
+          if [ "$package_ok" -ne 1 ]; then
+            echo "Android packaging failed after three attempts."
+            exit 1
+          fi
 
           APK="$(find build-android -type f -name '*.apk' | head -n 1)"
-          test -n "$APK"
+          if [ -z "$APK" ]; then
+            echo "Gradle completed but no APK was produced."
+            find build-android -type f | grep -E '\\.(apk|aab)$' || true
+            exit 1
+          fi
           mkdir -p dist
           cp "$APK" dist/CuteChess-Android-arm64.apk
           sha256sum dist/CuteChess-Android-arm64.apk
-
+          "$ANDROID_SDK_ROOT/build-tools/34.0.0/aapt" dump badging dist/CuteChess-Android-arm64.apk | head -20
+          unzip -l dist/CuteChess-Android-arm64.apk | grep -E 'lib/arm64-v8a/.*\\.so' | head -40
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
