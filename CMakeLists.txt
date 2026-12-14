@@ -285,8 +285,8 @@ target_include_directories(gui PRIVATE
 	$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/projects/gui/src>
 )
 
-target_link_libraries(gui Qt::Core Qt::Widgets Qt::Gui Qt::Concurrent Qt::Svg Qt::PrintSupport)
-target_link_libraries(gui lib)
+target_link_libraries(gui PRIVATE Qt::Core Qt::Widgets Qt::Gui Qt::Concurrent Qt::Svg Qt::PrintSupport)
+target_link_libraries(gui PRIVATE lib)
 
 if(ANDROID)
 	set_target_properties(gui PROPERTIES
