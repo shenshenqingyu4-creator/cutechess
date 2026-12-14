@@ -86,7 +86,7 @@ jobs:
             find build-android -maxdepth 5 -type f | sort | tail -200
             exit 1
           fi
-          ANDROIDDEPLOYQT="$QT_HOST/bin/androiddeployqt"
+          ANDROIDDEPLOYQT="$QT_HOST_PATH/bin/androiddeployqt"
           test -x "$ANDROIDDEPLOYQT"
           "$ANDROIDDEPLOYQT" --input "$SETTINGS" --output build-android/android-build \
             --android-platform android-35 --jdk "$JAVA_HOME" --gradle
