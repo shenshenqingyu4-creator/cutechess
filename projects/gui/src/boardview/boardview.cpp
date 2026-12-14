@@ -18,13 +18,11 @@
 
 #include "boardview.h"
 #include "boardscene.h"
-#include <QPainter>
 #include <QResizeEvent>
 #include <QTimer>
 #include <QTouchEvent>
 #include <QApplication>
 #include <QLineF>
-
 
 BoardView::BoardView(QGraphicsScene* scene, QWidget* parent)
 	: QGraphicsView(scene, parent),
@@ -41,19 +39,19 @@ BoardView::BoardView(QGraphicsScene* scene, QWidget* parent)
 	viewport()->setAttribute(Qt::WA_AcceptTouchEvents);
 
 	// Android: require a deliberate press-and-hold before starting a drag.
-	// This avoids treating finger jitter as an immediate piece drag.
 	m_longPressTimer->setSingleShot(true);
 	m_longPressTimer->setInterval(450);
 	connect(m_longPressTimer, &QTimer::timeout, this, [this]() {
 		if (!m_touchPending)
 			return;
+
 		BoardScene* boardScene = qobject_cast<BoardScene*>(this->scene());
 		if (boardScene != nullptr
-		&& boardScene->beginTouchMove(m_touchStartPos))
+		&& boardScene->beginTouchMove(mapToScene(m_touchStartPos.toPoint())))
 		{
 			m_touchPending = false;
 			m_touchDragging = true;
-			boardScene->updateTouchMove(m_touchCurrentPos);
+			boardScene->updateTouchMove(mapToScene(m_touchCurrentPos.toPoint()));
 		}
 	});
 
@@ -72,7 +70,7 @@ BoardView::BoardView(QGraphicsScene* scene, QWidget* parent)
 
 bool BoardView::viewportEvent(QEvent* event)
 {
-	BoardScene* boardScene = qobject_cast<BoardScene*>(scene());
+	BoardScene* boardScene = qobject_cast<BoardScene*>(this->scene());
 	if (boardScene != nullptr)
 	{
 		switch (event->type())
@@ -82,8 +80,7 @@ bool BoardView::viewportEvent(QEvent* event)
 			auto* touch = static_cast<QTouchEvent*>(event);
 			if (!touch->points().isEmpty())
 			{
-				m_touchStartPos = mapToScene(
-					touch->points().first().position().toPoint());
+				m_touchStartPos = touch->points().first().position();
 				m_touchCurrentPos = m_touchStartPos;
 				m_touchPending = true;
 				m_touchDragging = false;
@@ -97,8 +94,8 @@ bool BoardView::viewportEvent(QEvent* event)
 			auto* touch = static_cast<QTouchEvent*>(event);
 			if (!touch->points().isEmpty())
 			{
-				m_touchCurrentPos = mapToScene(
-					touch->points().first().position().toPoint());
+				m_touchCurrentPos = touch->points().first().position();
+				// Compare in viewport pixels, not transformed scene coordinates.
 				if (m_touchPending
 				&& QLineF(m_touchStartPos, m_touchCurrentPos).length()
 					> QApplication::startDragDistance())
@@ -107,7 +104,8 @@ bool BoardView::viewportEvent(QEvent* event)
 					m_touchPending = false;
 				}
 				if (m_touchDragging)
-					boardScene->updateTouchMove(m_touchCurrentPos);
+					boardScene->updateTouchMove(
+						mapToScene(m_touchCurrentPos.toPoint()));
 			}
 			event->accept();
 			return true;
@@ -119,9 +117,9 @@ bool BoardView::viewportEvent(QEvent* event)
 			if (m_touchDragging)
 			{
 				if (!touch->points().isEmpty())
-					m_touchCurrentPos = mapToScene(
-						touch->points().first().position().toPoint());
-				boardScene->endTouchMove(m_touchCurrentPos);
+					m_touchCurrentPos = touch->points().first().position();
+				boardScene->endTouchMove(
+					mapToScene(m_touchCurrentPos.toPoint()));
 			}
 			m_touchPending = false;
 			m_touchDragging = false;
@@ -164,48 +162,20 @@ int BoardView::heightForWidth(int width) const
 	return width;
 }
 
-void BoardView::paintEvent(QPaintEvent* event)
-{
-	if (!m_resizePixmap.isNull())
-	{
-		QRect rect(viewport()->rect());
-		qreal srcAr = qreal(m_resizePixmap.width()) / m_resizePixmap.height();
-		qreal trgAr = qreal(rect.width()) / rect.height();
-
-		if (srcAr > trgAr)
-			rect.setHeight(rect.width() / srcAr);
-		else if (srcAr < trgAr)
-			rect.setWidth(rect.height() * srcAr);
-		rect.moveCenter(viewport()->rect().center());
-
-		QPainter painter(viewport());
-		painter.drawPixmap(rect, m_resizePixmap);
-	}
-	else
-		QGraphicsView::paintEvent(event);
-}
-
 void BoardView::resizeEvent(QResizeEvent* event)
 {
 	QGraphicsView::resizeEvent(event);
 	if (!m_initialized)
 		return;
 
-	if (m_resizePixmap.isNull())
-	{
-		m_resizePixmap = QPixmap(sceneRect().toRect().size());
-		m_resizePixmap.fill(Qt::transparent);
-		QPainter painter(&m_resizePixmap);
-		scene()->render(&painter);
-	}
-
+	// Do not stretch a cached, low-resolution board snapshot while resizing.
+	// Keep the live scene visible and apply the final fit once the resize settles.
 	m_resizeTimer->start();
 }
 
 void BoardView::fitToRect()
 {
 	m_initialized = true;
-	m_resizePixmap = QPixmap();
 	fitInView(sceneRect(), Qt::KeepAspectRatio);
 }
 
