@@ -99,6 +99,35 @@ jobs:
           "$ANDROIDDEPLOYQT" --input "$SETTINGS" --output build-android/android-build \
             --android-platform android-34 --jdk "$JAVA_HOME" --gradle
 
+          # Qt 6.7.3 generates a Gradle project whose repositories are limited
+          # to Google Maven and Maven Central. Add reliable mirrors before Gradle
+          # resolves the Android Gradle Plugin's transitive classpath.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("build-android/android-build")
+          gradle_files = [p for p in root.rglob("*") if p.is_file() and p.name in ("build.gradle", "settings.gradle")]
+          mirror_block = """
+                  maven { url 'https://maven.aliyun.com/repository/google' }
+                  maven { url 'https://maven.aliyun.com/repository/public' }
+                  maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+          """
+          changed = 0
+          for path in gradle_files:
+              source = path.read_text(encoding="utf-8")
+              updated, count = re.subn(r"(repositories\\s*\\{)", lambda m: m.group(1) + mirror_block, source)
+              if count:
+                  path.write_text(updated, encoding="utf-8")
+                  changed += count
+                  print(f"Added mirror repositories to {path}: {count} block(s)")
+          if changed == 0:
+              raise SystemExit("No Gradle repositories blocks found; refusing to continue")
+          PY
+
+          echo "Gradle repository configuration after mirror injection:"
+          grep -R -n -A5 "repositories {" build-android/android-build --include='*.gradle' || true
+
           APK="$(find build-android -type f -name '*.apk' | head -n 1)"
           test -n "$APK"
           mkdir -p dist
