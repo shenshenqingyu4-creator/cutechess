@@ -17,9 +17,11 @@
 */
 
 #include "boardview.h"
+#include "boardscene.h"
 #include <QPainter>
 #include <QResizeEvent>
 #include <QTimer>
+#include <QTouchEvent>
 
 
 BoardView::BoardView(QGraphicsScene* scene, QWidget* parent)
@@ -31,6 +33,7 @@ BoardView::BoardView(QGraphicsScene* scene, QWidget* parent)
 	setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	setRenderHint(QPainter::Antialiasing);
 	setMouseTracking(true);
+	viewport()->setAttribute(Qt::WA_AcceptTouchEvents);
 
 	QSizePolicy sp(sizePolicy());
 	sp.setHeightForWidth(true);
@@ -43,6 +46,48 @@ BoardView::BoardView(QGraphicsScene* scene, QWidget* parent)
 		this, SLOT(fitToRect()));
 	connect(scene, SIGNAL(sceneRectChanged(QRectF)),
 		this, SLOT(onSceneRectChanged()));
+}
+
+bool BoardView::viewportEvent(QEvent* event)
+{
+	BoardScene* boardScene = qobject_cast<BoardScene*>(scene());
+	if (boardScene != nullptr)
+	{
+		switch (event->type())
+		{
+		case QEvent::TouchBegin:
+		case QEvent::TouchUpdate:
+		case QEvent::TouchEnd:
+		case QEvent::TouchCancel:
+		{
+			auto* touch = static_cast<QTouchEvent*>(event);
+			if (event->type() == QEvent::TouchBegin)
+			{
+				if (!touch->points().isEmpty())
+					boardScene->beginTouchMove(mapToScene(touch->points().first().position().toPoint()));
+			}
+			else if (event->type() == QEvent::TouchUpdate)
+			{
+				if (!touch->points().isEmpty())
+					boardScene->updateTouchMove(mapToScene(touch->points().first().position().toPoint()));
+			}
+			else if (event->type() == QEvent::TouchEnd)
+			{
+				if (!touch->points().isEmpty())
+					boardScene->endTouchMove(mapToScene(touch->points().first().position().toPoint()));
+				else
+					boardScene->cancelTouchMove();
+			}
+			else
+				boardScene->cancelTouchMove();
+			event->accept();
+			return true;
+		}
+		default:
+			break;
+		}
+	}
+	return QGraphicsView::viewportEvent(event);
 }
 
 QSize BoardView::sizeHint() const
