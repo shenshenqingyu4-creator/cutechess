@@ -98,6 +98,18 @@ jobs:
           test -x "$ANDROIDDEPLOYQT"
           "$ANDROIDDEPLOYQT" --input "$SETTINGS" --output build-android/android-build \
             --android-platform android-34 --jdk "$JAVA_HOME" --gradle
+
+          # Prefer Google's Maven Central mirror to avoid transient HTTP 429 responses
+          # from repo.maven.apache.org on clean GitHub-hosted runners.
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("build-android/android-build")
+          for gradle_file in root.rglob("*.gradle"):
+              source = gradle_file.read_text()
+              mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+              if "mavenCentral()" in source and mirror not in source:
+                  gradle_file.write_text(source.replace("mavenCentral()", mirror + "\\n        mavenCentral()"))
+          PY
           APK="$(find build-android -type f -name '*.apk' | head -n 1)"
           test -n "$APK"
           mkdir -p dist
