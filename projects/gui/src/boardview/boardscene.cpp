@@ -19,6 +19,7 @@
 #include "boardscene.h"
 #include <QSvgRenderer>
 #include <QGraphicsSceneMouseEvent>
+#include <QTouchEvent>
 #include <QPropertyAnimation>
 #include <QParallelAnimationGroup>
 #include <QSequentialAnimationGroup>
@@ -175,6 +176,14 @@ void BoardScene::undoMove()
 
 void BoardScene::cancelUserMove()
 {
+	if (m_touchPiece != nullptr)
+	{
+		GraphicsPiece* piece = m_touchPiece;
+		m_touchPiece = nullptr;
+		m_anim = pieceAnimation(piece, m_sourcePos);
+		m_anim->start(QAbstractAnimation::DeleteWhenStopped);
+		return;
+	}
 	GraphicsPiece* piece = qgraphicsitem_cast<GraphicsPiece*>(mouseGrabberItem());
 	if (piece == nullptr)
 	{
@@ -281,6 +290,50 @@ void BoardScene::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
 	}
 
 	QGraphicsScene::mouseReleaseEvent(event);
+}
+
+bool BoardScene::beginTouchMove(const QPointF& scenePos)
+{
+	if (m_touchPiece != nullptr || m_chooser != nullptr || m_squares == nullptr)
+		return false;
+	stopAnimation();
+	GraphicsPiece* piece = pieceAt(scenePos);
+	if (piece == nullptr || !m_targets.contains(piece))
+		return false;
+
+	m_sourcePos = piece->scenePos();
+	m_touchOffset = m_sourcePos - scenePos;
+	m_touchPiece = piece;
+	piece->setParentItem(nullptr);
+	piece->setPos(scenePos + m_touchOffset);
+	m_highlightPiece = nullptr;
+	m_squares->clearHighlights();
+	return true;
+}
+
+void BoardScene::updateTouchMove(const QPointF& scenePos)
+{
+	if (m_touchPiece != nullptr)
+		m_touchPiece->setPos(scenePos + m_touchOffset);
+}
+
+void BoardScene::endTouchMove(const QPointF& scenePos)
+{
+	if (m_touchPiece == nullptr)
+		return;
+	GraphicsPiece* piece = m_touchPiece;
+	m_touchPiece = nullptr;
+	tryMove(piece, m_squares->mapFromScene(scenePos));
+}
+
+void BoardScene::cancelTouchMove()
+{
+	if (m_touchPiece == nullptr)
+		return;
+	GraphicsPiece* piece = m_touchPiece;
+	m_touchPiece = nullptr;
+	m_anim = pieceAnimation(piece, m_sourcePos);
+	m_anim->start(QAbstractAnimation::DeleteWhenStopped);
 }
 
 void BoardScene::onTransitionFinished()
