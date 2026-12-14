@@ -150,6 +150,8 @@ class BoardScene : public QGraphicsScene
 		Chess::BoardTransition m_transition;
 		QList<Chess::BoardTransition> m_history;
 		QPointF m_sourcePos;
+		QPointer<GraphicsPiece> m_dragPiece;
+		QPointF m_dragOffset;
 		GraphicsBoard* m_squares;
 		GraphicsPieceReserve* m_reserve;
 		QPointer<PieceChooser> m_chooser;
