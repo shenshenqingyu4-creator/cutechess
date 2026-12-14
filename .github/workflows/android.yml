@@ -50,8 +50,8 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          QT_ANDROID="$QT_ROOT_DIR/6.7.3/android_arm64_v8a"
-          QT_HOST="$QT_ROOT_DIR/6.7.3/gcc_64"
+          QT_ANDROID="$QT_ROOT_DIR"
+          QT_HOST="$QT_HOST_PATH"
           test -x "$QT_ANDROID/bin/qt-cmake"
           cmake -S . -B build-android \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
