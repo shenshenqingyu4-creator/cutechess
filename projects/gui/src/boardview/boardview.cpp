@@ -22,18 +22,39 @@
 #include <QResizeEvent>
 #include <QTimer>
 #include <QTouchEvent>
+#include <QApplication>
+#include <QLineF>
 
 
 BoardView::BoardView(QGraphicsScene* scene, QWidget* parent)
 	: QGraphicsView(scene, parent),
 	  m_initialized(false),
-	  m_resizeTimer(new QTimer(this))
+	  m_resizeTimer(new QTimer(this)),
+	  m_longPressTimer(new QTimer(this)),
+	  m_touchPending(false),
+	  m_touchDragging(false)
 {
 	setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	setRenderHint(QPainter::Antialiasing);
 	setMouseTracking(true);
 	viewport()->setAttribute(Qt::WA_AcceptTouchEvents);
+
+	// Android: require a deliberate press-and-hold before starting a drag.
+	m_longPressTimer->setSingleShot(true);
+	m_longPressTimer->setInterval(450);
+	connect(m_longPressTimer, &QTimer::timeout, this, [this]() {
+		if (!m_touchPending)
+			return;
+		BoardScene* boardScene = qobject_cast<BoardScene*>(scene());
+		if (boardScene != nullptr
+		&& boardScene->beginTouchMove(m_touchStartPos))
+		{
+			m_touchPending = false;
+			m_touchDragging = true;
+			boardScene->updateTouchMove(m_touchCurrentPos);
+		}
+	});
 
 	QSizePolicy sp(sizePolicy());
 	sp.setHeightForWidth(true);
@@ -56,33 +77,64 @@ bool BoardView::viewportEvent(QEvent* event)
 		switch (event->type())
 		{
 		case QEvent::TouchBegin:
-		case QEvent::TouchUpdate:
-		case QEvent::TouchEnd:
-		case QEvent::TouchCancel:
 		{
 			auto* touch = static_cast<QTouchEvent*>(event);
-			if (event->type() == QEvent::TouchBegin)
+			if (!touch->points().isEmpty())
 			{
-				if (!touch->points().isEmpty())
-					boardScene->beginTouchMove(mapToScene(touch->points().first().position().toPoint()));
+				m_touchStartPos = mapToScene(
+					touch->points().first().position().toPoint());
+				m_touchCurrentPos = m_touchStartPos;
+				m_touchPending = true;
+				m_touchDragging = false;
+				m_longPressTimer->start();
 			}
-			else if (event->type() == QEvent::TouchUpdate)
-			{
-				if (!touch->points().isEmpty())
-					boardScene->updateTouchMove(mapToScene(touch->points().first().position().toPoint()));
-			}
-			else if (event->type() == QEvent::TouchEnd)
-			{
-				if (!touch->points().isEmpty())
-					boardScene->endTouchMove(mapToScene(touch->points().first().position().toPoint()));
-				else
-					boardScene->cancelTouchMove();
-			}
-			else
-				boardScene->cancelTouchMove();
 			event->accept();
 			return true;
 		}
+		case QEvent::TouchUpdate:
+		{
+			auto* touch = static_cast<QTouchEvent*>(event);
+			if (!touch->points().isEmpty())
+			{
+				m_touchCurrentPos = mapToScene(
+					touch->points().first().position().toPoint());
+				if (m_touchPending
+				&& QLineF(m_touchStartPos, m_touchCurrentPos).length()
+					> QApplication::startDragDistance())
+				{
+					m_longPressTimer->stop();
+					m_touchPending = false;
+				}
+				if (m_touchDragging)
+					boardScene->updateTouchMove(m_touchCurrentPos);
+			}
+			event->accept();
+			return true;
+		}
+		case QEvent::TouchEnd:
+		{
+			auto* touch = static_cast<QTouchEvent*>(event);
+			m_longPressTimer->stop();
+			if (m_touchDragging)
+			{
+				if (!touch->points().isEmpty())
+					m_touchCurrentPos = mapToScene(
+						touch->points().first().position().toPoint());
+				boardScene->endTouchMove(m_touchCurrentPos);
+			}
+			m_touchPending = false;
+			m_touchDragging = false;
+			event->accept();
+			return true;
+		}
+		case QEvent::TouchCancel:
+			m_longPressTimer->stop();
+			if (m_touchDragging)
+				boardScene->cancelTouchMove();
+			m_touchPending = false;
+			m_touchDragging = false;
+			event->accept();
+			return true;
 		default:
 			break;
 		}
