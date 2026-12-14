@@ -18,6 +18,7 @@
 
 #include "boardview.h"
 #include "boardscene.h"
+#include <QPainter>
 #include <QResizeEvent>
 #include <QTimer>
 #include <QTouchEvent>
