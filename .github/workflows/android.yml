@@ -61,7 +61,10 @@ jobs:
             -DANDROID_PLATFORM=android-26 \
             -DCMAKE_PREFIX_PATH="$QT_ANDROID" \
             -DQt6_DIR="$QT_ANDROID/lib/cmake/Qt6" \
+            -DQt6Core_DIR="$QT_ANDROID/lib/cmake/Qt6Core" \
             -DQT_HOST_PATH="$QT_HOST" \
+            -DQT_HOST_PATH_CMAKE_DIR="$QT_HOST/lib/cmake" \
+            -DQT_DEBUG_FIND_PACKAGE=ON \
             -DQT_ANDROID_ABIS=arm64-v8a \
             -DWITH_TESTS=OFF \
             -DCMAKE_BUILD_TYPE=Release
@@ -79,7 +82,7 @@ jobs:
             find build-android -maxdepth 5 -type f | sort | tail -200
             exit 1
           fi
-          ANDROIDDEPLOYQT="$(find "$QT_ROOT_DIR/6.7.3" -type f -name androiddeployqt | head -n 1)"
+          ANDROIDDEPLOYQT="$QT_HOST/bin/androiddeployqt"
           test -x "$ANDROIDDEPLOYQT"
           "$ANDROIDDEPLOYQT" --input "$SETTINGS" --output build-android/android-build \
             --android-platform android-35 --jdk "$JAVA_HOME" --gradle
