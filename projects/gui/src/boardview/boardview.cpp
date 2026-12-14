@@ -41,6 +41,7 @@ BoardView::BoardView(QGraphicsScene* scene, QWidget* parent)
 	viewport()->setAttribute(Qt::WA_AcceptTouchEvents);
 
 	// Android: require a deliberate press-and-hold before starting a drag.
+	// This avoids treating finger jitter as an immediate piece drag.
 	m_longPressTimer->setSingleShot(true);
 	m_longPressTimer->setInterval(450);
 	connect(m_longPressTimer, &QTimer::timeout, this, [this]() {
