@@ -20,7 +20,6 @@
 #define BOARDVIEW_H
 
 #include <QGraphicsView>
-#include <QPixmap>
 #include <QPointF>
 class QTimer;
 
@@ -36,18 +35,14 @@ class BoardView : public QGraphicsView
 	Q_OBJECT
 
 	public:
-		/*! Creates a new BoardView object that displays \a scene. */
 		explicit BoardView(QGraphicsScene* scene, QWidget* parent = nullptr);
 
-		// Inherited from QGraphicsView
 		virtual QSize sizeHint() const;
 		virtual int heightForWidth(int width) const;
 		virtual bool viewportEvent(QEvent* event);
 
 	protected:
-		// Inherited from QGraphicsView
 		virtual void resizeEvent(QResizeEvent* event);
-		virtual void paintEvent(QPaintEvent* event);
 
 	private slots:
 		void fitToRect();
@@ -61,7 +56,6 @@ class BoardView : public QGraphicsView
 		QPointF m_touchCurrentPos;
 		bool m_touchPending;
 		bool m_touchDragging;
-		QPixmap m_resizePixmap;
 };
 
 #endif // BOARDVIEW_H
