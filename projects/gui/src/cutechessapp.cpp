@@ -170,6 +170,9 @@ MainWindow* CuteChessApplication::newGameWindow(ChessGame* game)
 	MainWindow* mainWindow = new MainWindow(game);
 	m_gameWindows.prepend(mainWindow);
 	mainWindow->show();
+#ifdef Q_OS_ANDROID
+	mainWindow->showFullScreen();
+#endif
 	m_initialWindowCreated = true;
 
 	return mainWindow;
