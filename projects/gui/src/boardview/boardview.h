@@ -21,6 +21,7 @@
 
 #include <QGraphicsView>
 #include <QPixmap>
+#include <QPointF>
 class QTimer;
 
 /*!
@@ -55,6 +56,11 @@ class BoardView : public QGraphicsView
 	private:
 		bool m_initialized;
 		QTimer* m_resizeTimer;
+		QTimer* m_longPressTimer;
+		QPointF m_touchStartPos;
+		QPointF m_touchCurrentPos;
+		bool m_touchPending;
+		bool m_touchDragging;
 		QPixmap m_resizePixmap;
 };
 
