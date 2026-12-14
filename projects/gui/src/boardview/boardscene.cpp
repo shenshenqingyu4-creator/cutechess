@@ -175,7 +175,8 @@ void BoardScene::undoMove()
 
 void BoardScene::cancelUserMove()
 {
-	GraphicsPiece* piece = qgraphicsitem_cast<GraphicsPiece*>(mouseGrabberItem());
+	GraphicsPiece* piece = m_dragPiece.data();
+	m_dragPiece = nullptr;
 	if (piece == nullptr)
 	{
 		if (!m_chooser.isNull())
@@ -221,6 +222,15 @@ void BoardScene::flip()
 
 void BoardScene::mouseMoveEvent(QGraphicsSceneMouseEvent* event)
 {
+	// Track the dragged item explicitly; Android pointer events do not
+	// always cooperate with QGraphicsScene's implicit mouse grabber.
+	if (!m_dragPiece.isNull())
+	{
+		m_dragPiece->setPos(event->scenePos() - m_dragOffset);
+		event->accept();
+		return;
+	}
+
 	GraphicsPiece* piece = pieceAt(event->scenePos());
 	if (piece == m_highlightPiece || m_anim != nullptr || m_chooser != nullptr)
 	{
@@ -256,28 +266,37 @@ void BoardScene::mousePressEvent(QGraphicsSceneMouseEvent* event)
 
 	GraphicsPiece* piece = pieceAt(event->scenePos());
 	if (piece == nullptr || event->button() != Qt::LeftButton)
-		return;
-
-	if (m_targets.contains(piece))
 	{
-		piece->setFlag(QGraphicsItem::ItemIsMovable, true);
-		m_sourcePos = piece->scenePos();
-		piece->setParentItem(nullptr);
-		piece->setPos(m_sourcePos);
-
 		QGraphicsScene::mousePressEvent(event);
+		return;
 	}
-	else
+
+	if (!m_targets.contains(piece))
+	{
 		piece->setFlag(QGraphicsItem::ItemIsMovable, false);
+		QGraphicsScene::mousePressEvent(event);
+		return;
+	}
+
+	m_dragPiece = piece;
+	m_sourcePos = piece->scenePos();
+	m_dragOffset = event->scenePos() - m_sourcePos;
+	piece->setFlag(QGraphicsItem::ItemIsMovable, false);
+	piece->setParentItem(nullptr);
+	piece->setPos(m_sourcePos);
+	event->accept();
 }
 
 void BoardScene::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
 {
-	GraphicsPiece* piece = qgraphicsitem_cast<GraphicsPiece*>(mouseGrabberItem());
-	if (piece != nullptr && event->button() == Qt::LeftButton)
+	if (!m_dragPiece.isNull() && event->button() == Qt::LeftButton)
 	{
+		GraphicsPiece* piece = m_dragPiece.data();
+		m_dragPiece = nullptr;
 		QPointF targetPos(m_squares->mapFromScene(event->scenePos()));
 		tryMove(piece, targetPos);
+		event->accept();
+		return;
 	}
 
 	QGraphicsScene::mouseReleaseEvent(event);
