@@ -171,6 +171,7 @@ target_include_directories(lib PUBLIC
 
 target_link_libraries(lib Qt::Core)
 
+if(NOT ANDROID)
 add_executable(cli
 	projects/cli/src/cutechesscoreapp.cpp
 	projects/cli/src/enginematch.cpp
@@ -185,8 +186,9 @@ set_target_properties(cli PROPERTIES OUTPUT_NAME cutechess-cli)
 target_link_libraries(cli Qt::Core)
 target_link_libraries(cli lib)
 add_dependencies(cli lib)
+endif()
 
-add_executable(gui
+set(GUI_SOURCES
 	projects/gui/src/boardview/graphicspiece.cpp
 	projects/gui/src/boardview/boardview.cpp
 	projects/gui/src/boardview/boardscene.cpp
@@ -262,6 +264,12 @@ add_executable(gui
 	projects/gui/res/icons/icons.qrc
 )
 
+if(ANDROID)
+	qt_add_executable(gui MANUAL_FINALIZATION ${GUI_SOURCES})
+else()
+	add_executable(gui ${GUI_SOURCES})
+endif()
+
 if(WIN32)
 	target_sources(gui PRIVATE
 		projects/gui/res/icons/cutechess_win.rc
@@ -279,6 +287,16 @@ target_include_directories(gui PRIVATE
 
 target_link_libraries(gui Qt::Core Qt::Widgets Qt::Gui Qt::Concurrent Qt::Svg Qt::PrintSupport)
 target_link_libraries(gui lib)
+
+if(ANDROID)
+	set_target_properties(gui PROPERTIES
+		QT_ANDROID_PACKAGE_NAME "org.cutechess.app"
+		QT_ANDROID_APP_NAME "Cute Chess"
+		QT_ANDROID_VERSION_CODE 1
+		QT_ANDROID_VERSION_NAME "${CUTECHESS_VERSION}"
+	)
+	qt_finalize_executable(gui)
+endif()
 
 if(WITH_TESTS)
 	macro(add_unit_test test_name test_src)
@@ -303,7 +321,9 @@ if(WITH_TESTS)
 	add_unit_test(jsonserializer projects/lib/components/json/tests/serializer/tst_jsonserializer.cpp)
 endif()
 
-install(TARGETS cli DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT Runtime)
+if(NOT ANDROID)
+	install(TARGETS cli DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT Runtime)
+endif()
 install(TARGETS gui DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT Runtime)
 install(FILES dist/linux/cutechess.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications COMPONENT Runtime)
 install(FILES projects/gui/res/icons/cutechess_64x64.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/64x64/apps/ RENAME cutechess.png COMPONENT Runtime)
