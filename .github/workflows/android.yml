@@ -116,7 +116,7 @@ jobs:
           changed = 0
           for path in gradle_files:
               source = path.read_text(encoding="utf-8")
-              updated, count = re.subn(r"(repositories\\s*\\{)", lambda m: m.group(1) + mirror_block, source)
+              updated, count = re.subn(r"(repositories\s*\{)", lambda m: m.group(1) + mirror_block, source)
               if count:
                   path.write_text(updated, encoding="utf-8")
                   changed += count
