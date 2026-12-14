@@ -33,20 +33,14 @@ jobs:
 
       - name: Install Android platform and NDK
         run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
-          echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;26.1.10909125"
+          echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/26.1.10909125" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/26.1.10909125" >> "$GITHUB_ENV"
 
-      - name: Inspect available Qt Android kits
-        run: |
-          python3 -m pip install --quiet aqtinstall
-          aqt list-qt linux android
-          aqt list-qt linux desktop
-
-      - name: Install Qt 6.10.2 Android ARM64
+      - name: Install Qt 6.7.3 Android ARM64
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.10.2'
+          version: '6.7.3'
           host: linux
           target: android
           arch: android_arm64_v8a
@@ -56,8 +50,8 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          QT_ANDROID="$QT_ROOT_DIR/6.10.2/android_arm64_v8a"
-          QT_HOST="$QT_ROOT_DIR/6.10.2/gcc_64"
+          QT_ANDROID="$QT_ROOT_DIR/6.7.3/android_arm64_v8a"
+          QT_HOST="$QT_ROOT_DIR/6.7.3/gcc_64"
           test -x "$QT_ANDROID/bin/qt-cmake"
           cmake -S . -B build-android \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
@@ -82,7 +76,7 @@ jobs:
             find build-android -maxdepth 5 -type f | sort | tail -200
             exit 1
           fi
-          ANDROIDDEPLOYQT="$(find "$QT_ROOT_DIR/6.10.2" -type f -name androiddeployqt | head -n 1)"
+          ANDROIDDEPLOYQT="$(find "$QT_ROOT_DIR/6.7.3" -type f -name androiddeployqt | head -n 1)"
           test -x "$ANDROIDDEPLOYQT"
           "$ANDROIDDEPLOYQT" --input "$SETTINGS" --output build-android/android-build \
             --android-platform android-35 --jdk "$JAVA_HOME" --gradle
