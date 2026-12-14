@@ -47,7 +47,7 @@ BoardView::BoardView(QGraphicsScene* scene, QWidget* parent)
 	connect(m_longPressTimer, &QTimer::timeout, this, [this]() {
 		if (!m_touchPending)
 			return;
-		BoardScene* boardScene = qobject_cast<BoardScene*>(scene());
+		BoardScene* boardScene = qobject_cast<BoardScene*>(this->scene());
 		if (boardScene != nullptr
 		&& boardScene->beginTouchMove(m_touchStartPos))
 		{
