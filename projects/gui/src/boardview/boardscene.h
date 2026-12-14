@@ -101,6 +101,11 @@ class BoardScene : public QGraphicsScene
 		 */
 		void onGameFinished(ChessGame* game, Chess::Result result);
 
+		bool beginTouchMove(const QPointF& scenePos);
+		void updateTouchMove(const QPointF& scenePos);
+		void endTouchMove(const QPointF& scenePos);
+		void cancelTouchMove();
+
 	signals:
 		/*!
 		 * This signal is emitted when a human player has made a move.
@@ -160,6 +165,8 @@ class BoardScene : public QGraphicsScene
 		Chess::GenericMove m_promotionMove;
 		GraphicsPiece* m_highlightPiece;
 		QGraphicsItemGroup* m_moveArrows;
+		GraphicsPiece* m_touchPiece;
+		QPointF m_touchOffset;
 		QSettings m_settings;
 };
 
