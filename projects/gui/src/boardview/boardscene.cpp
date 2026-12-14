@@ -49,7 +49,8 @@ BoardScene::BoardScene(QObject* parent)
 	  m_anim(nullptr),
 	  m_renderer(new QSvgRenderer(QString(":/default.svg"), this)),
 	  m_highlightPiece(nullptr),
-	  m_moveArrows(nullptr)
+	  m_moveArrows(nullptr),
+	  m_touchPiece(nullptr)
 {
 }
 
