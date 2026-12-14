@@ -41,6 +41,7 @@ class BoardView : public QGraphicsView
 		// Inherited from QGraphicsView
 		virtual QSize sizeHint() const;
 		virtual int heightForWidth(int width) const;
+		virtual bool viewportEvent(QEvent* event);
 
 	protected:
 		// Inherited from QGraphicsView
